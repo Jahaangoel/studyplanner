@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRIND — Study Planner</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #222222;
+    --accent: #e8ff47;
+    --accent2: #ff4747;
+    --text: #f0f0f0;
+    --muted: #666666;
+    --success: #47ffb3;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .page { display: none; min-height: 100vh; }
+  .page.active { display: flex; flex-direction: column; }
+
+  /* NAV */
+  nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 40px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: var(--bg); z-index: 100;
+  }
+  .logo { font-family: 'Space Mono', monospace; font-size: 20px; font-weight: 700; letter-spacing: -1px; color: var(--accent); }
+  .nav-right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .streak-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 600;
+  }
+  .mode-toggle {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 14px; border-radius: 100px;
+    font-size: 11px; font-weight: 700; cursor: pointer;
+    font-family: 'Space Mono', monospace; letter-spacing: 0.5px; transition: all 0.2s;
+  }
+  .mode-toggle:hover { border-color: var(--accent); color: var(--accent); }
+  .mode-toggle.nonsense { border-color: var(--accent2); color: var(--accent2); }
+
+  /* CONTENT */
+  .content {
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    padding: 60px 40px; max-width: 780px; margin: 0 auto; width: 100%;
+  }
+
+  /* STEPS */
+  .step-indicator { display: flex; gap: 6px; margin-bottom: 48px; }
+  .step-dot { width: 24px; height: 4px; background: var(--border); border-radius: 2px; transition: background 0.3s; }
+  .step-dot.done { background: var(--accent); }
+  .step-dot.active { background: var(--accent); opacity: 0.5; }
+
+  /* QUESTION */
+  .q-label { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+  h1.q-title { font-size: clamp(28px, 5vw, 42px); font-weight: 700; line-height: 1.15; letter-spacing: -1.5px; margin-bottom: 12px; }
+  .q-sub { font-size: 15px; color: var(--muted); margin-bottom: 40px; line-height: 1.6; }
+
+  /* INPUTS */
+  input[type="text"], textarea, select {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; padding: 16px 20px; border-radius: 10px;
+    width: 100%; outline: none; transition: border-color 0.2s;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 100px; }
+
+  /* SLIDER */
+  .slider-wrap { margin-bottom: 32px; }
+  .slider-val { font-family: 'Space Mono', monospace; font-size: 48px; font-weight: 700; color: var(--accent); letter-spacing: -3px; margin-bottom: 8px; }
+  .slider-val span { font-size: 20px; color: var(--muted); letter-spacing: 0; }
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: var(--border); border-radius: 2px; outline: none; padding: 0; border: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+
+  /* CHOICE CARDS */
+  .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 32px; }
+  .choice-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; cursor: pointer; transition: all 0.15s;
+    font-size: 14px; font-weight: 500; text-align: center;
+  }
+  .choice-card:hover { border-color: #444; transform: translateY(-1px); }
+  .choice-card.selected { border-color: var(--accent); color: var(--accent); background: rgba(232,255,71,0.05); }
+  .choice-card .icon { font-size: 22px; margin-bottom: 8px; display: block; }
+
+  /* SUBJECT LIST */
+  .subject-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .subject-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px;
+    animation: slideIn 0.2s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .subject-item input { flex: 1; background: transparent; border: none; font-size: 15px; padding: 0; outline: none; color: var(--text); }
+  .subject-item .remove-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 4px; transition: color 0.15s; }
+  .subject-item .remove-btn:hover { color: var(--accent2); }
+  .add-subject-btn {
+    display: flex; align-items: center; gap: 8px;
+    background: none; border: 1px dashed var(--border); color: var(--muted);
+    padding: 14px 18px; border-radius: 10px; cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif; font-size: 14px; width: 100%; transition: all 0.15s;
+  }
+  .add-subject-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* SUBJECT DETAIL CARDS */
+  .subj-detail-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 16px;
+  }
+  .subj-detail-card h3 {
+    font-size: 18px; font-weight: 700; color: var(--accent);
+    margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+  }
+  .subj-detail-card h3::before { content: ''; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; display: inline-block; }
+  .field-label {
+    font-size: 12px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 8px; margin-top: 16px;
+    font-family: 'Space Mono', monospace;
+  }
+  .field-label.required::after { content: ' *'; color: var(--accent2); }
+  .perf-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .perf-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 6px; text-align: center;
+    cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.15s;
+  }
+  .perf-btn.selected { border-color: var(--accent); background: rgba(232,255,71,0.08); color: var(--accent); }
+  .prio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .prio-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; text-align: center;
+    cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.15s;
+  }
+  .prio-btn.selected { border-color: var(--accent); background: rgba(232,255,71,0.08); color: var(--accent); }
+  .prio-btn.high.selected { border-color: var(--accent2); background: rgba(255,71,71,0.08); color: var(--accent2); }
+  .validation-msg { font-size: 12px; color: var(--accent2); margin-top: 8px; display: none; }
+  .validation-msg.show { display: block; }
+
+  /* BUTTONS */
+  .btn-primary {
+    background: var(--accent); color: #000; border: none; padding: 18px 40px;
+    border-radius: 10px; font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.15s; letter-spacing: -0.5px;
+  }
+  .btn-primary:hover { background: #d4eb00; transform: translateY(-2px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: none; color: var(--muted); border: 1px solid var(--border);
+    padding: 18px 40px; border-radius: 10px; font-family: 'Space Grotesk', sans-serif;
+    font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-secondary:hover { border-color: #444; color: var(--text); }
+  .btn-row { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+
+  /* QUOTE */
+  .quote-block {
+    background: var(--surface); border-left: 3px solid var(--accent);
+    padding: 20px 24px; border-radius: 0 10px 10px 0;
+    margin-bottom: 40px; font-size: 14px; color: var(--muted);
+    font-style: italic; line-height: 1.7;
+  }
+  .quote-block.nonsense-quote { border-left-color: var(--accent2); color: var(--text); font-style: normal; font-weight: 600; }
+
+  /* SCHEDULE PAGE */
+  #page-schedule .content { max-width: 960px; padding-top: 40px; justify-content: flex-start; }
+  .schedule-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; flex-wrap: wrap; gap: 20px; }
+  .week-nav { display: flex; gap: 8px; align-items: center; }
+  .week-btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 16px; border-radius: 8px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all 0.15s; font-family: 'Space Grotesk', sans-serif;
+  }
+  .week-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .week-label { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--muted); padding: 0 8px; }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .stat-val { font-family: 'Space Mono', monospace; font-size: 24px; font-weight: 700; letter-spacing: -1px; color: var(--accent); margin-bottom: 4px; }
+  .stat-lbl { font-size: 11px; color: var(--muted); }
+
+  /* SUBJECT PROGRESS */
+  .subj-progress-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .subj-prog-item { display: flex; align-items: center; gap: 12px; }
+  .subj-prog-name { font-size: 12px; font-weight: 600; min-width: 120px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subj-prog-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .subj-prog-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+  .subj-prog-pct { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+
+  /* QUICK EDIT PANEL */
+  .quick-edit-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    cursor: pointer; font-family: 'Space Grotesk', sans-serif; transition: all 0.15s;
+  }
+  .quick-edit-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .quick-edit-panel {
+    display: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px; margin-bottom: 24px;
+    animation: slideIn 0.2s ease;
+  }
+  .quick-edit-panel.open { display: block; }
+  .quick-edit-panel h3 { font-size: 14px; font-weight: 700; margin-bottom: 20px; letter-spacing: -0.5px; }
+  .qe-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+  .qe-field { display: flex; flex-direction: column; gap: 6px; }
+  .qe-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-family: 'Space Mono', monospace; }
+  .qe-input {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 10px 14px; border-radius: 8px; font-size: 14px; font-family: 'Space Grotesk', sans-serif;
+    outline: none; width: 120px; transition: border-color 0.2s;
+  }
+  .qe-input:focus { border-color: var(--accent); }
+  .subj-prio-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .subj-prio-chip {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s; display: flex; align-items: center; gap: 6px;
+  }
+  .subj-prio-chip select {
+    background: transparent; border: none; color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif; font-size: 11px; outline: none; cursor: pointer; padding: 0;
+  }
+
+  /* DAY CARDS */
+  .day-grid { display: flex; flex-direction: column; gap: 10px; }
+  .day-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: border-color 0.2s; }
+  .day-card.today { border-color: var(--accent); }
+  .day-card.rest-day { opacity: 0.5; }
+  .day-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; cursor: pointer; user-select: none; }
+  .day-header:hover { background: rgba(255,255,255,0.02); }
+  .day-info { display: flex; align-items: center; gap: 16px; }
+  .day-name { font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); min-width: 28px; }
+  .day-card.today .day-name { color: var(--accent); }
+  .day-date { font-size: 20px; font-weight: 700; letter-spacing: -1px; }
+  .day-subjects-preview { font-size: 12px; color: var(--muted); margin-left: 4px; }
+  .day-right { display: flex; align-items: center; gap: 10px; }
+  .day-status { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 100px; letter-spacing: 0.5px; }
+  .day-status.rest { background: rgba(102,102,102,0.15); color: var(--muted); }
+  .day-status.active { background: rgba(232,255,71,0.1); color: var(--accent); }
+  .day-status.completed { background: rgba(71,255,179,0.1); color: var(--success); }
+  .day-status.today-badge { background: var(--accent); color: #000; }
+  .day-hours { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); }
+  .chevron { color: var(--muted); font-size: 10px; transition: transform 0.2s; }
+  .day-card.open .chevron { transform: rotate(90deg); }
+  .day-body { display: none; padding: 0 24px 20px; border-top: 1px solid var(--border); padding-top: 18px; }
+  .day-card.open .day-body { display: block; }
+
+  /* SESSIONS */
+  .session-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  .session-item {
+    display: flex; align-items: flex-start; gap: 14px;
+    background: var(--surface2); border-radius: 10px; padding: 14px 16px;
+    transition: opacity 0.2s;
+  }
+  .session-item.completed { opacity: 0.45; }
+  .session-item.completed .session-topic { text-decoration: line-through; }
+  .session-time { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); min-width: 64px; padding-top: 2px; }
+  .session-main { flex: 1; }
+  .session-subject { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent); font-weight: 700; margin-bottom: 3px; }
+  .session-topic { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+  .session-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .session-tags { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+  .tag { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .tag.revision { background: rgba(232,255,71,0.1); color: var(--accent); }
+  .tag.new { background: rgba(71,255,179,0.1); color: var(--success); }
+  .tag.practice { background: rgba(255,71,71,0.1); color: var(--accent2); }
+  .tag.mock { background: rgba(147,71,255,0.1); color: #9347ff; }
+  .tag.complete { background: rgba(71,255,179,0.1); color: var(--success); }
+  .session-check {
+    background: none; border: 1.5px solid var(--border); width: 22px; height: 22px;
+    border-radius: 6px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; font-size: 12px; transition: all 0.15s;
+    flex-shrink: 0; margin-top: 2px; color: transparent;
+  }
+  .session-check:hover { border-color: var(--accent); }
+  .session-check.checked { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+
+  /* SYLLABUS COMPLETE BANNER */
+  .syllabus-done-banner {
+    background: rgba(71,255,179,0.06); border: 1px solid rgba(71,255,179,0.2);
+    border-radius: 8px; padding: 12px 16px; font-size: 12px;
+    color: var(--success); font-weight: 600; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ENERGY RATING */
+  .energy-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .energy-label { font-size: 12px; color: var(--muted); font-weight: 600; min-width: 90px; }
+  .energy-btns { display: flex; gap: 6px; }
+  .energy-btn {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 10px; font-size: 14px; cursor: pointer; transition: all 0.15s;
+  }
+  .energy-btn:hover { border-color: #444; transform: scale(1.1); }
+  .energy-btn.selected { border-color: var(--accent); background: rgba(232,255,71,0.08); }
+
+  /* PROGRESS BAR */
+  .day-progress { }
+  .day-progress-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; }
+
+  /* LANDING */
+  #page-landing .content { align-items: center; text-align: center; }
+  .landing-eyebrow { font-family: 'Space Mono', monospace; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 20px; }
+  .landing-title { font-size: clamp(60px, 12vw, 100px); font-weight: 700; letter-spacing: -5px; line-height: 0.95; margin-bottom: 24px; }
+  .landing-title .accent { color: var(--accent); }
+  .landing-sub { font-size: 17px; color: var(--muted); max-width: 420px; line-height: 1.7; margin-bottom: 40px; }
+  .landing-pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 40px; }
+  .pill { background: var(--surface); border: 1px solid var(--border); padding: 6px 14px; border-radius: 100px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(60px);
+    background: var(--accent); color: #000; padding: 12px 24px; border-radius: 100px;
+    font-size: 14px; font-weight: 700; z-index: 9999; transition: transform 0.3s ease;
+    pointer-events: none; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 700px) {
+    nav { padding: 14px 20px; }
+    .content { padding: 36px 20px; }
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+    .choice-grid { grid-template-columns: repeat(2, 1fr); }
+    .perf-grid { grid-template-columns: repeat(3, 1fr); }
+    .day-subjects-preview { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">GRIND</div>
+  <div class="nav-right">
+    <div class="streak-badge">🔥 <span id="streak-count">0</span>&nbsp;day streak</div>
+    <button class="mode-toggle" id="mode-btn" onclick="toggleMode()">NO-NONSENSE OFF</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- LANDING -->
+<div class="page active" id="page-landing">
+  <div class="content">
+    <p class="landing-eyebrow">Your personal study engine</p>
+    <h1 class="landing-title">STUDY<br><span class="accent">SMARTER.</span></h1>
+    <p class="landing-sub" id="landing-sub">Stop winging it. Build a plan that actually knows what you need to do and when to do it.</p>
+    <div class="landing-pills">
+      <span class="pill">⏱ Break-style sessions</span>
+      <span class="pill">🔄 Spaced revision</span>
+      <span class="pill">📊 Performance-aware</span>
+      <span class="pill">🎯 Priority weighting</span>
+      <span class="pill">📅 Rest days</span>
+      <span class="pill">🏫 School overlap</span>
+      <span class="pill">⚡ Energy tracking</span>
+      <span class="pill">✏️ Quick-edit plan</span>
+    </div>
+    <button class="btn-primary" onclick="goTo('page-q1')">Build My Schedule →</button>
+  </div>
+</div>
+
+<!-- Q1: DURATION -->
+<div class="page" id="page-q1">
+  <div class="content">
+    <div class="step-indicator" id="steps-q1"></div>
+    <div class="quote-block" id="quote-q1"></div>
+    <p class="q-label">Step 01 / 09</p>
+    <h1 class="q-title">How long is your study period?</h1>
+    <p class="q-sub" id="sub-q1">Days until your exam or deadline. Be honest — don't give yourself more runway than you actually have.</p>
+    <div class="slider-wrap">
+      <div class="slider-val"><span id="dur-val">30</span> <span>days</span></div>
+      <input type="range" min="7" max="180" value="30" id="dur-slider" oninput="document.getElementById('dur-val').textContent=this.value">
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="saveDuration()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-landing')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q2: SUBJECTS -->
+<div class="page" id="page-q2">
+  <div class="content">
+    <div class="step-indicator" id="steps-q2"></div>
+    <p class="q-label">Step 02 / 09</p>
+    <h1 class="q-title">Which subjects are you covering?</h1>
+    <p class="q-sub" id="sub-q2">Add everything. Don't leave something out thinking you'll manage it without a plan.</p>
+    <div class="subject-list" id="subject-list"></div>
+    <button class="add-subject-btn" onclick="addSubjectInput()">+ Add subject</button>
+    <div class="btn-row" style="margin-top:24px">
+      <button class="btn-primary" onclick="saveSubjects()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q1')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q3: SUBJECT DETAILS -->
+<div class="page" id="page-q3">
+  <div class="content">
+    <div class="step-indicator" id="steps-q3"></div>
+    <p class="q-label">Step 03 / 09</p>
+    <h1 class="q-title">Tell me about each subject.</h1>
+    <p class="q-sub" id="sub-q3">Syllabus, weak spots, what school already covers, your current level, and priority. The more you put in, the more useful the output.</p>
+    <div id="subject-details-container"></div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="saveSubjectDetails()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q2')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q4: DAILY HOURS -->
+<div class="page" id="page-q4">
+  <div class="content">
+    <div class="step-indicator" id="steps-q4"></div>
+    <p class="q-label">Step 04 / 09</p>
+    <h1 class="q-title">Hours of self-study per day?</h1>
+    <p class="q-sub" id="sub-q4">Outside of school. Be realistic — 2 consistent hours every day beats 6 hours you'll never actually do.</p>
+    <div class="slider-wrap">
+      <div class="slider-val"><span id="hrs-val">3</span> <span>hrs / day</span></div>
+      <input type="range" min="1" max="12" value="3" id="hrs-slider" oninput="document.getElementById('hrs-val').textContent=this.value">
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="saveHours()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q3')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q5: BREAK STYLE -->
+<div class="page" id="page-q5">
+  <div class="content">
+    <div class="step-indicator" id="steps-q5"></div>
+    <p class="q-label">Step 05 / 09</p>
+    <h1 class="q-title">How do you like your sessions?</h1>
+    <p class="q-sub" id="sub-q5">This directly shapes the session structure in your daily plan — pick what you'll actually stick to.</p>
+    <div class="choice-grid">
+      <div class="choice-card" onclick="selectBreak(this,'pomodoro')"><span class="icon">🍅</span>Pomodoro<br><small style="color:var(--muted);font-size:11px">25m on / 5m off</small></div>
+      <div class="choice-card" onclick="selectBreak(this,'long')"><span class="icon">⏰</span>Deep work<br><small style="color:var(--muted);font-size:11px">50m on / 10m off</small></div>
+      <div class="choice-card" onclick="selectBreak(this,'sprint')"><span class="icon">⚡</span>Sprint<br><small style="color:var(--muted);font-size:11px">15m on / 5m off</small></div>
+      <div class="choice-card" onclick="selectBreak(this,'flow')"><span class="icon">🌊</span>Flow state<br><small style="color:var(--muted);font-size:11px">No fixed timer</small></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="saveBreaks()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q4')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q6: STUDY TIME -->
+<div class="page" id="page-q6">
+  <div class="content">
+    <div class="step-indicator" id="steps-q6"></div>
+    <p class="q-label">Step 06 / 09</p>
+    <h1 class="q-title">When do you study best?</h1>
+    <p class="q-sub" id="sub-q6">If you say morning but always sleep in, the schedule is useless. Be straight with yourself.</p>
+    <div class="choice-grid">
+      <div class="choice-card" onclick="selectTime(this,'early')"><span class="icon">🌅</span>Early morning<br><small style="color:var(--muted);font-size:11px">5am – 8am</small></div>
+      <div class="choice-card" onclick="selectTime(this,'morning')"><span class="icon">☀️</span>Morning<br><small style="color:var(--muted);font-size:11px">8am – 12pm</small></div>
+      <div class="choice-card" onclick="selectTime(this,'afternoon')"><span class="icon">🌤</span>Afternoon<br><small style="color:var(--muted);font-size:11px">12pm – 5pm</small></div>
+      <div class="choice-card" onclick="selectTime(this,'evening')"><span class="icon">🌆</span>Evening<br><small style="color:var(--muted);font-size:11px">5pm – 9pm</small></div>
+      <div class="choice-card" onclick="selectTime(this,'night')"><span class="icon">🌙</span>Night<br><small style="color:var(--muted);font-size:11px">9pm – 12am</small></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="saveTime()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q5')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q7: REST DAYS -->
+<div class="page" id="page-q7">
+  <div class="content">
+    <div class="step-indicator" id="steps-q7"></div>
+    <p class="q-label">Step 07 / 09</p>
+    <h1 class="q-title">Which days can't you study?</h1>
+    <p class="q-sub" id="sub-q7">Matches, events, anything. These days are completely blocked from your schedule.</p>
+    <div class="choice-grid" style="grid-template-columns:repeat(7,1fr)" id="rest-day-grid">
+      <div class="choice-card" data-day="Mon"><span class="icon">M</span>Mon</div>
+      <div class="choice-card" data-day="Tue"><span class="icon">T</span>Tue</div>
+      <div class="choice-card" data-day="Wed"><span class="icon">W</span>Wed</div>
+      <div class="choice-card" data-day="Thu"><span class="icon">T</span>Thu</div>
+      <div class="choice-card" data-day="Fri"><span class="icon">F</span>Fri</div>
+      <div class="choice-card" data-day="Sat"><span class="icon">S</span>Sat</div>
+      <div class="choice-card" data-day="Sun"><span class="icon">S</span>Sun</div>
+    </div>
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn-primary" onclick="saveRestDays()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q6')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q8: LEARNING STYLE -->
+<div class="page" id="page-q8">
+  <div class="content">
+    <div class="step-indicator" id="steps-q8"></div>
+    <p class="q-label">Step 08 / 09</p>
+    <h1 class="q-title">How do you actually learn?</h1>
+    <p class="q-sub" id="sub-q8">Pick all that apply. Session descriptions will be tailored to these methods.</p>
+    <div class="choice-grid" id="style-grid">
+      <div class="choice-card" data-style="flashcards"><span class="icon">🃏</span>Flashcards</div>
+      <div class="choice-card" data-style="notes"><span class="icon">✍️</span>Notes</div>
+      <div class="choice-card" data-style="problems"><span class="icon">🧮</span>Practice problems</div>
+      <div class="choice-card" data-style="videos"><span class="icon">🎥</span>Videos</div>
+      <div class="choice-card" data-style="reading"><span class="icon">📖</span>Reading</div>
+      <div class="choice-card" data-style="diagrams"><span class="icon">🗺</span>Mind maps</div>
+    </div>
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn-primary" onclick="saveStyle()">Continue →</button>
+      <button class="btn-secondary" onclick="goTo('page-q7')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Q9: GOAL + DISTRACTION -->
+<div class="page" id="page-q9">
+  <div class="content">
+    <div class="step-indicator" id="steps-q9"></div>
+    <p class="q-label">Step 09 / 09</p>
+    <h1 class="q-title">Last two things.</h1>
+    <p class="q-sub" id="sub-q9">Your goal and how easily you lose focus. Both change how the plan is built.</p>
+    <div class="field-label">Your target / goal</div>
+    <input type="text" id="goal-input" placeholder="e.g. Top 5 in class, 95% in Maths, crack JEE…" style="margin-bottom:24px">
+    <div class="field-label">Distraction level — how often do you lose focus?</div>
+    <div class="choice-grid" style="margin-top:12px;grid-template-columns:repeat(4,1fr)" id="distract-grid">
+      <div class="choice-card" data-dist="low"><span class="icon">🧘</span>Rarely</div>
+      <div class="choice-card" data-dist="med"><span class="icon">🙂</span>Sometimes</div>
+      <div class="choice-card" data-dist="high"><span class="icon">😵</span>Often</div>
+      <div class="choice-card" data-dist="vhigh"><span class="icon">🔥</span>Constantly</div>
+    </div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn-primary" onclick="generateSchedule()">Generate My Schedule →</button>
+      <button class="btn-secondary" onclick="goTo('page-q8')">← Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCHEDULE -->
+<div class="page" id="page-schedule">
+  <div class="content" style="max-width:960px;justify-content:flex-start;padding-top:36px">
+
+    <div class="schedule-header">
+      <div>
+        <p style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px">YOUR PLAN</p>
+        <h1 style="font-size:34px;font-weight:700;letter-spacing:-1.5px">Week <span style="color:var(--accent)" id="week-label-num">1</span></h1>
+        <p style="font-size:12px;color:var(--muted);margin-top:4px" id="goal-display"></p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+        <div class="week-nav">
+          <button class="week-btn" onclick="changeWeek(-1)">←</button>
+          <span class="week-label" id="week-range">Days 1–7</span>
+          <button class="week-btn" onclick="changeWeek(1)">→</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="quick-edit-btn" onclick="toggleQuickEdit()">✏️ Edit Plan</button>
+          <button class="quick-edit-btn" onclick="goTo('page-q1')">↺ Rebuild</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-row" id="stats-row"></div>
+
+    <div class="quick-edit-panel" id="quick-edit-panel">
+      <h3>Quick-edit plan settings</h3>
+      <div class="qe-row">
+        <div class="qe-field">
+          <div class="qe-label">Hours / day</div>
+          <input type="number" class="qe-input" id="qe-hours" min="1" max="12" value="3">
+        </div>
+      </div>
+      <div class="qe-label" style="margin-bottom:10px">Subject priorities</div>
+      <div class="subj-prio-grid" id="qe-subj-prios"></div>
+      <div style="margin-top:16px">
+        <button class="btn-primary" style="padding:12px 28px;font-size:14px" onclick="applyQuickEdit()">Rebuild with changes →</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px">Subject progress</div>
+      <div class="subj-progress-row" id="subj-progress-row"></div>
+    </div>
+
+    <div class="day-grid" id="day-grid"></div>
+  </div>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────
+const state = {
+  duration: 30,
+  subjects: [],
+  subjData: {},
+  hours: 3,
+  breakStyle: '',
+  studyTime: '',
+  restDays: [],
+  learningStyle: [],
+  goal: '',
+  distraction: '',
+  streak: parseInt(localStorage.getItem('grind_streak') || '0'),
+  lastStudied: localStorage.getItem('grind_last') || '',
+  nonsense: false,
+  currentWeek: 0,
+  sessions: {},
+  energyRatings: {},
+  completedTopicCounts: {},
+  planStartDate: null
+};
+
+// ─── QUOTES ──────────────────────────────────────────────────
+const QUOTES = {
+  normal: [
+    "The secret of getting ahead is getting started. — Mark Twain",
+    "Don't wish it were easier. Wish you were better. — Jim Rohn",
+    "Hard work beats talent when talent doesn't work hard.",
+    "Discipline is choosing between what you want now and what you want most.",
+    "Success is the sum of small efforts, repeated day in and day out.",
+    "Your future self is watching you right now through memories.",
+    "The expert in anything was once a beginner.",
+  ],
+  nonsense: [
+    "Stop reading this and go study.",
+    "Your competition isn't taking breaks. Just saying.",
+    "Motivation gets you started. Discipline keeps you going. You only have one of those.",
+    "Every hour you waste is an hour someone else is using to beat you.",
+    "Comfort is the enemy of achievement. Get uncomfortable.",
+    "Excuses are just pre-planned failures. Make a plan instead.",
+    "You already know what to do. The hard part is actually doing it.",
+  ]
+};
+
+const QSUBS = {
+  normal: {
+    'q1': "Days until your exam or deadline. Be honest — don't give yourself more runway than you actually have.",
+    'q2': "Add everything. Don't leave something out thinking you'll manage it without a plan.",
+    'q3': "Syllabus, weak spots, what school already covers, your current level, and priority. The more you put in, the more useful the output.",
+    'q4': "Outside of school. Be realistic — 2 consistent hours every day beats 6 hours you'll never actually do.",
+    'q5': "This directly shapes the session structure in your daily plan — pick what you'll actually stick to.",
+    'q6': "If you say morning but always sleep in, the schedule is useless. Be straight with yourself.",
+    'q7': "Matches, events, anything. These days are completely blocked from your schedule.",
+    'q8': "Pick all that apply. Session descriptions will be tailored to these methods.",
+    'q9': "Your goal and how easily you lose focus. Both change how the plan is built.",
+  },
+  nonsense: {
+    'q1': "How many days do you actually have. Don't lie to yourself here.",
+    'q2': "List them all. No subject gets a free pass.",
+    'q3': "What you need to cover, how bad you are at it, and how important it is. No vague answers.",
+    'q4': "How many hours you'll actually sit down and study. Not how many you wish you would.",
+    'q5': "Pick one and commit. Switching styles mid-plan is how people waste time.",
+    'q6': "When do you actually focus. Not when you'd like to.",
+    'q7': "Days you can't study. Mark them now — don't pretend you'll study anyway.",
+    'q8': "How your brain works. Pick everything that actually applies.",
+    'q9': "What you're trying to achieve and how much willpower you actually have.",
+  }
+};
+
+function getQuote() {
+  const pool = state.nonsense ? QUOTES.nonsense : QUOTES.normal;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ─── MODE TOGGLE ─────────────────────────────────────────────
+function toggleMode() {
+  state.nonsense = !state.nonsense;
+  const btn = document.getElementById('mode-btn');
+  document.body.classList.toggle('nonsense-mode', state.nonsense);
+  btn.textContent = state.nonsense ? 'NO-NONSENSE ON' : 'NO-NONSENSE OFF';
+  btn.classList.toggle('nonsense', state.nonsense);
+  updateQuotes();
+  updateSubtitles();
+}
+
+function updateQuotes() {
+  document.querySelectorAll('.quote-block').forEach(el => {
+    el.textContent = '"' + getQuote() + '"';
+    el.className = 'quote-block' + (state.nonsense ? ' nonsense-quote' : '');
+  });
+}
+
+function updateSubtitles() {
+  const mode = state.nonsense ? 'nonsense' : 'normal';
+  for (const k in QSUBS[mode]) {
+    const el = document.getElementById('sub-' + k);
+    if (el) el.textContent = QSUBS[mode][k];
+  }
+}
+
+// ─── NAVIGATION ──────────────────────────────────────────────
+const TOTAL_STEPS = 9;
+
+function goTo(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  window.scrollTo(0, 0);
+  updateQuotes();
+  updateSubtitles();
+  for (let i = 1; i <= TOTAL_STEPS; i++) buildStepDots(i);
+  updateStreakDisplay();
+}
+
+function buildStepDots(step) {
+  const el = document.getElementById('steps-q' + step);
+  if (!el) return;
+  el.innerHTML = '';
+  for (let i = 1; i <= TOTAL_STEPS; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (i < step ? ' done' : i === step ? ' active' : '');
+    el.appendChild(dot);
+  }
+}
+
+function updateStreakDisplay() {
+  document.getElementById('streak-count').textContent = state.streak;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// ─── Q1: DURATION ────────────────────────────────────────────
+function saveDuration() {
+  state.duration = parseInt(document.getElementById('dur-slider').value);
+  goTo('page-q2');
+  if (document.getElementById('subject-list').children.length === 0) addSubjectInput();
+}
+
+// ─── Q2: SUBJECTS ────────────────────────────────────────────
+let subjectCount = 0;
+
+function addSubjectInput() {
+  const list = document.getElementById('subject-list');
+  const idx = subjectCount++;
+  const item = document.createElement('div');
+  item.className = 'subject-item';
+  item.innerHTML = `<input type="text" placeholder="Subject name (e.g. Mathematics)" id="subj-${idx}">
+    <button class="remove-btn" onclick="this.parentElement.remove()">✕</button>`;
+  list.appendChild(item);
+  item.querySelector('input').focus();
+}
+
+function saveSubjects() {
+  const inputs = document.querySelectorAll('#subject-list .subject-item input');
+  const names = Array.from(inputs).map(i => i.value.trim()).filter(Boolean);
+  if (names.length === 0) { showToast('Add at least one subject.'); return; }
+
+  // Re-key subjData by NAME before reassigning subjects, so removing or
+  // reordering a subject can't cause its old index to silently land on
+  // a different subject's syllabus/performance/priority data
+  const oldSubjects = state.subjects || [];
+  const oldData = state.subjData || {};
+  const dataByName = {};
+  oldSubjects.forEach((name, i) => { dataByName[name] = oldData[i]; });
+
+  state.subjects = names;
+  state.subjData = {};
+  names.forEach((name, i) => {
+    if (dataByName[name]) state.subjData[i] = dataByName[name];
+  });
+
+  renderSubjectDetails();
+  goTo('page-q3');
+}
+
+// ─── Q3: SUBJECT DETAILS ─────────────────────────────────────
+function renderSubjectDetails() {
+  const container = document.getElementById('subject-details-container');
+  container.innerHTML = '';
+  state.subjects.forEach((subj, i) => {
+    const prev = state.subjData[i] || {};
+    const card = document.createElement('div');
+    card.className = 'subj-detail-card';
+    card.innerHTML = `
+      <h3>${subj}</h3>
+      <div class="field-label">Syllabus / Topics to cover</div>
+      <textarea id="syllabus-${i}" placeholder="List topics, chapters, units — one per line or comma separated">${prev.syllabus||''}</textarea>
+      <div class="field-label">Weak topics <span style="color:var(--muted);font-weight:400">(optional)</span></div>
+      <input type="text" id="weak-${i}" placeholder="e.g. Integration, Organic Chemistry, Thermodynamics" value="${prev.weak||''}">
+      <div class="field-label">Already covered in school / tutor <span style="color:var(--muted);font-weight:400">(optional)</span></div>
+      <input type="text" id="school-${i}" placeholder="Topics school has already finished — will be deprioritised" value="${prev.school||''}">
+      <div class="field-label required">Current performance</div>
+      <div class="perf-grid" id="perf-${i}">
+        ${['<40%','40–55%','55–70%','70–85%','85%+'].map(p =>
+          `<div class="perf-btn${prev.perf===p?' selected':''}" onclick="selectPerf(this,${i},'${p}')">${p}</div>`
+        ).join('')}
+      </div>
+      <div class="validation-msg" id="perf-msg-${i}">Select your current performance level.</div>
+      <div class="field-label required">Priority</div>
+      <div class="prio-grid" id="prio-${i}">
+        <div class="prio-btn${prev.prio==='low'?' selected':''}" onclick="selectPrio(this,${i},'low')">Low</div>
+        <div class="prio-btn${prev.prio==='medium'?' selected':''}" onclick="selectPrio(this,${i},'medium')">Medium</div>
+        <div class="prio-btn high${prev.prio==='high'?' selected':''}" onclick="selectPrio(this,${i},'high')">High</div>
+      </div>
+      <div class="validation-msg" id="prio-msg-${i}">Select a priority level.</div>`;
+    container.appendChild(card);
+  });
+}
+
+function selectPerf(el, idx, val) {
+  el.closest('.perf-grid').querySelectorAll('.perf-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  if (!state.subjData[idx]) state.subjData[idx] = {};
+  state.subjData[idx].perf = val;
+  document.getElementById(`perf-msg-${idx}`).classList.remove('show');
+}
+
+function selectPrio(el, idx, val) {
+  el.closest('.prio-grid').querySelectorAll('.prio-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  if (!state.subjData[idx]) state.subjData[idx] = {};
+  state.subjData[idx].prio = val;
+  document.getElementById(`prio-msg-${idx}`).classList.remove('show');
+}
+
+function saveSubjectDetails() {
+  let valid = true;
+  state.subjects.forEach((_, i) => {
+    if (!state.subjData[i]) state.subjData[i] = {};
+    state.subjData[i].syllabus = document.getElementById(`syllabus-${i}`)?.value || '';
+    state.subjData[i].weak = document.getElementById(`weak-${i}`)?.value || '';
+    state.subjData[i].school = document.getElementById(`school-${i}`)?.value || '';
+    if (!state.subjData[i].perf) {
+      document.getElementById(`perf-msg-${i}`).classList.add('show');
+      valid = false;
+    }
+    if (!state.subjData[i].prio) {
+      document.getElementById(`prio-msg-${i}`).classList.add('show');
+      valid = false;
+    }
+  });
+  if (!valid) { showToast('Fill in required fields (marked *).'); return; }
+  goTo('page-q4');
+}
+
+// ─── Q4: HOURS ───────────────────────────────────────────────
+function saveHours() {
+  state.hours = parseInt(document.getElementById('hrs-slider').value);
+  goTo('page-q5');
+}
+
+// ─── Q5: BREAK STYLE ─────────────────────────────────────────
+function selectBreak(el, val) {
+  document.querySelectorAll('#page-q5 .choice-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.breakStyle = val;
+}
+function saveBreaks() {
+  if (!state.breakStyle) { showToast('Pick a session style.'); return; }
+  goTo('page-q6');
+}
+
+// ─── Q6: STUDY TIME ──────────────────────────────────────────
+function selectTime(el, val) {
+  document.querySelectorAll('#page-q6 .choice-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  state.studyTime = val;
+}
+function saveTime() {
+  if (!state.studyTime) { showToast('Pick a time of day.'); return; }
+  goTo('page-q7');
+}
+
+// ─── Q7: REST DAYS ───────────────────────────────────────────
+// Driven by state.restDays — re-renders correctly when going Back
+function initRestDayGrid() {
+  document.querySelectorAll('#rest-day-grid .choice-card').forEach(card => {
+    const day = card.dataset.day;
+    card.classList.toggle('selected', state.restDays.includes(day));
+    card.onclick = () => {
+      card.classList.toggle('selected');
+      if (state.restDays.includes(day)) state.restDays = state.restDays.filter(d => d !== day);
+      else state.restDays.push(day);
+    };
+  });
+}
+function saveRestDays() { goTo('page-q8'); }
+
+// ─── Q8: LEARNING STYLE ──────────────────────────────────────
+function initStyleGrid() {
+  document.querySelectorAll('#style-grid .choice-card').forEach(card => {
+    const s = card.dataset.style;
+    card.classList.toggle('selected', state.learningStyle.includes(s));
+    card.onclick = () => {
+      card.classList.toggle('selected');
+      if (state.learningStyle.includes(s)) state.learningStyle = state.learningStyle.filter(x => x !== s);
+      else state.learningStyle.push(s);
+    };
+  });
+}
+function saveStyle() {
+  if (state.learningStyle.length === 0) { showToast('Pick at least one learning style.'); return; }
+  goTo('page-q9');
+}
+
+// ─── Q9: GOAL + DISTRACTION ──────────────────────────────────
+function initDistractGrid() {
+  document.querySelectorAll('#distract-grid .choice-card').forEach(card => {
+    const d = card.dataset.dist;
+    card.classList.toggle('selected', state.distraction === d);
+    card.onclick = () => {
+      document.querySelectorAll('#distract-grid .choice-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      state.distraction = d;
+    };
+  });
+}
+
+function generateSchedule() {
+  state.goal = document.getElementById('goal-input').value.trim() || 'Perform well in exams';
+  if (!state.distraction) { showToast('Select your distraction level.'); return; }
+  state.planStartDate = new Date();
+  state.planStartDate.setHours(0, 0, 0, 0);
+  state.currentWeek = 0;
+  buildSchedule();
+  goTo('page-schedule');
+  renderSchedulePage();
+}
+
+// ─── PAGE HOOKS ──────────────────────────────────────────────
+// Patch goTo to init dynamic pages
+const _origGoTo = goTo;
+// We'll inline hooks instead to avoid forward-reference issues
+
+// ─── SCHEDULING ENGINE ───────────────────────────────────────
+const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+function getDayName(dayIdx) { return DAY_NAMES[dayIdx % 7]; }
+
+// Session block sizes based on break style
+function getSessionBlock() {
+  const map = { pomodoro: 25, long: 50, sprint: 15, flow: 45 };
+  return map[state.breakStyle] || 40;
+}
+
+function getBreakBlock() {
+  const map = { pomodoro: 5, long: 10, sprint: 5, flow: 10 };
+  return map[state.breakStyle] || 10;
+}
+
+// Effective minutes usable per block cycle
+function effectiveStudyRatio() {
+  const s = getSessionBlock(), b = getBreakBlock();
+  return s / (s + b);
+}
+
+// Distraction adjustment: shrink usable time for high distraction
+function distractMult() {
+  const map = { low: 1.0, med: 0.9, high: 0.8, vhigh: 0.7 };
+  return map[state.distraction] || 0.9;
+}
+
+function getSubjectWeight(i) {
+  const data = state.subjData[i] || {};
+  const perf = data.perf || '55–70%';
+  const prio = data.prio || 'medium';
+  let base = 3;
+  if (perf === '<40%') base = 6;
+  else if (perf === '40–55%') base = 5;
+  else if (perf === '55–70%') base = 4;
+  else if (perf === '70–85%') base = 2.5;
+  else if (perf === '85%+') base = 1.5;
+  if (prio === 'high') base *= 1.6;
+  else if (prio === 'low') base *= 0.6;
+  return base;
+}
+
+// Smart token-match: word-boundary matching for school topics
+function topicIsSchoolCovered(topic, schoolRaw) {
+  if (!schoolRaw) return false;
+  const schoolTerms = schoolRaw.split(/[,;\n]+/).map(t => t.trim().toLowerCase()).filter(Boolean);
+  const topicLower = topic.toLowerCase();
+  return schoolTerms.some(term => {
+    const words = term.split(/\s+/);
+    return words.every(w => topicLower.includes(w));
+  });
+}
+
+const STYLE_DESC = {
+  flashcards: 'Drill with flashcards on',
+  notes: 'Build structured notes for',
+  problems: 'Solve practice problems on',
+  videos: 'Watch then summarise',
+  reading: 'Read and annotate',
+  diagrams: 'Draw a mind map covering',
+};
+
+function getStyleDesc() {
+  const ls = state.learningStyle[0] || 'notes';
+  return STYLE_DESC[ls] || 'Study';
+}
+
+// Subjects below this weight rotate on alternating days instead of
+// appearing daily with a thin slice — fixes "every subject every day"
+const ROTATION_WEIGHT_THRESHOLD = 2.2;
+
+function buildSchedule() {
+  state.sessions = {};
+  const subjs = state.subjects;
+  const weights = subjs.map((_, i) => getSubjectWeight(i));
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  const rawMins = state.hours * 60;
+  const minutesPerDay = Math.floor(rawMins * effectiveStudyRatio() * distractMult());
+
+  // Which subjects rotate (skip every other day) vs study daily
+  const isRotating = weights.map(w => w < ROTATION_WEIGHT_THRESHOLD && subjs.length > 2);
+
+  // Build topic pools per subject
+  const topicPools = subjs.map((subj, i) => {
+    const data = state.subjData[i] || {};
+    const raw = data.syllabus || '';
+    const schoolRaw = data.school || '';
+    let topics = raw.split(/[\n,;]+/).map(t => t.trim()).filter(t => t.length > 2);
+    if (topics.length === 0) {
+      topics = [`${subj} Fundamentals`, `${subj} Core Theory`, `${subj} Problem Solving`, `${subj} Key Formulas`, `${subj} Past Questions`];
+    }
+    // Remove school-covered topics (smart matching)
+    topics = topics.filter(t => !topicIsSchoolCovered(t, schoolRaw));
+    // Prepend weak topics
+    const weakRaw = data.weak || '';
+    const weakTopics = weakRaw.split(/[,;\n]+/).map(t => t.trim()).filter(t => t.length > 2);
+    weakTopics.reverse().forEach(wt => {
+      if (!topics.some(t => t.toLowerCase() === wt.toLowerCase())) topics.unshift(wt);
+    });
+    if (topics.length === 0) topics = [`${subj} Review`];
+
+    // A topic list shorter than the plan would exhaust almost immediately,
+    // forcing permanent revision-mode for most of the plan. Reserve the
+    // last third of the plan purely for revision/exam prep, and stretch
+    // genuinely new content across the first two-thirds by inserting a
+    // dedicated practice pass after each topic when the pool is thin.
+    const newContentWindow = Math.max(3, Math.round(state.duration * 0.66));
+    if (topics.length < newContentWindow / 2) {
+      const expanded = [];
+      topics.forEach(t => { expanded.push(t); expanded.push(`${t} — Practice & Application`); });
+      topics = expanded;
+    }
+    return topics;
+  });
+
+  // Keyed by subject NAME (not index) so changing the subject list on a
+  // rebuild can't cause a leftover progress count from a removed subject
+  // to land on a different, unrelated subject at the same array position
+  const topicProgress = subjs.map(name => state.completedTopicCounts?.[name] || 0);
+  const syllabusComplete = subjs.map(() => false);
+  // Independent of topicProgress so a rotating subject's cycle always
+  // advances even on days it's skipped — fixes a bug where a skipped
+  // subject's counter never moved and it vanished from the plan entirely
+  const rotationCycle = subjs.map(() => 0);
+
+  // Pre-compute mock days: every 14 days, shifted to nearest non-rest day
+  const mockDaysSet = new Set();
+  for (let d = 13; d < state.duration; d += 14) {
+    let target = d;
+    for (let offset = 0; offset < 7; offset++) {
+      if (!state.restDays.includes(getDayName(target))) { mockDaysSet.add(target); break; }
+      target++;
+    }
+  }
+
+  // Increase mock frequency in the final stretch before the deadline.
+  // Guard against short plans: a 14-day plan would otherwise compute
+  // Math.max(0, 14-14)=0 and treat day 0 as "final stretch", scheduling
+  // a mock test before a single topic has been covered. Require at
+  // least one real content week (7 days) before this window can start.
+  const finalStretchStart = Math.max(7, state.duration - 14);
+  for (let d = finalStretchStart; d < state.duration; d++) {
+    if (!state.restDays.includes(getDayName(d)) && d % 4 === 0) mockDaysSet.add(d);
+  }
+
+  for (let d = 0; d < state.duration; d++) {
+    const dayName = getDayName(d);
+    if (state.restDays.includes(dayName)) {
+      state.sessions[`day-${d}`] = null;
+      continue;
+    }
+
+    const isMockDay = mockDaysSet.has(d);
+    const daySessions = [];
+
+    if (isMockDay) {
+      daySessions.push({
+        subject: 'ALL SUBJECTS',
+        topic: 'Full Mock Test / Practice Paper',
+        desc: state.nonsense
+          ? 'Timed. No notes. Exam conditions. Review every mistake after.'
+          : 'Simulate exam conditions end-to-end. After finishing, review every wrong answer.',
+        duration: rawMins,
+        type: 'mock',
+        done: false
+      });
+    } else {
+      // Determine today's active subject set: rotating subjects only
+      // appear every other active day. On their active day they get a
+      // 2x weight boost (they're covering for the day they'll skip) —
+      // without this, a low-weight subject can clear rotation but still
+      // fall under the minimum session floor and never actually appear
+      const activeIdx = subjs.map((_, si) => {
+        if (!isRotating[si]) return true;
+        return rotationCycle[si] % 2 === 0;
+      });
+      subjs.forEach((_, si) => { if (isRotating[si]) rotationCycle[si]++; }); // always advances, even when skipped today
+      const effectiveWeights = weights.map((w, si) => (isRotating[si] && activeIdx[si]) ? w * 2 : w);
+      const activeWeightSum = effectiveWeights.reduce((a, w, si) => activeIdx[si] ? a + w : a, 0);
+
+      subjs.forEach((subj, si) => {
+        if (!activeIdx[si]) return; // rotating subject sits out today
+        const mins = Math.floor((effectiveWeights[si] / activeWeightSum) * minutesPerDay);
+        if (mins < 15) return;
+
+        const pool = topicPools[si];
+        const pIdx = topicProgress[si];
+        const cycled = pIdx >= pool.length;
+
+        // Mark syllabus complete on first full cycle
+        if (cycled && !syllabusComplete[si]) syllabusComplete[si] = true;
+
+        const isRevisionOnly = syllabusComplete[si];
+        const revisionIdx = pIdx % pool.length;
+        const topic = pool[revisionIdx];
+
+        // Session type logic
+        let sType;
+        if (isRevisionOnly) sType = 'revision';
+        else if (pIdx % 4 === 3) sType = 'practice';
+        else sType = 'new';
+
+        const isRevision = sType === 'revision';
+
+        let desc;
+        if (state.nonsense) {
+          desc = isRevision
+            ? `Retrieve ${topic} from memory. Close your notes first.`
+            : sType === 'practice'
+              ? `Practice questions on ${topic}. No checking answers mid-way.`
+              : `Cover ${topic}. No distractions.`;
+        } else {
+          const sd = getStyleDesc();
+          desc = isRevision
+            ? `Spaced revision: ${sd} ${topic}. Test yourself before re-reading.`
+            : sType === 'practice'
+              ? `Apply what you know: solve exam-style problems on ${topic}.`
+              : `${sd} ${topic}.`;
+        }
+
+        daySessions.push({
+          subject: subj,
+          topic: isRevisionOnly ? `↺ Revision: ${topic}` : (isRevision ? `↺ ${topic}` : topic),
+          desc,
+          duration: mins,
+          type: sType,
+          done: false,
+          syllabusComplete: isRevisionOnly
+        });
+
+        if (!isRevisionOnly) topicProgress[si]++;
+        else topicProgress[si]++;
+      });
+    }
+    state.sessions[`day-${d}`] = daySessions;
+  }
+}
+
+// ─── RENDER SCHEDULE PAGE ────────────────────────────────────
+function renderSchedulePage() {
+  // Stats
+  const totalDays = state.duration;
+  const studyDays = Object.values(state.sessions).filter(s => s !== null).length;
+  const allSessions = Object.values(state.sessions).filter(Boolean).flat();
+  const doneSessions = allSessions.filter(s => s.done).length;
+  const totalSessions = allSessions.length;
+  const completion = totalSessions ? Math.round((doneSessions / totalSessions) * 100) : 0;
+
+  document.getElementById('week-label-num').textContent = state.currentWeek + 1;
+  const ws = state.currentWeek * 7, we = Math.min(ws + 7, state.duration);
+  document.getElementById('week-range').textContent = `Days ${ws + 1}–${we}`;
+  document.getElementById('goal-display').textContent = `Target: ${state.goal}`;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${state.streak}</div><div class="stat-lbl">Day streak 🔥</div></div>
+    <div class="stat-card"><div class="stat-val">${studyDays}</div><div class="stat-lbl">Study days</div></div>
+    <div class="stat-card"><div class="stat-val">${totalSessions}</div><div class="stat-lbl">Total sessions</div></div>
+    <div class="stat-card"><div class="stat-val">${doneSessions}</div><div class="stat-lbl">Done</div></div>
+    <div class="stat-card"><div class="stat-val">${completion}%</div><div class="stat-lbl">Complete</div></div>`;
+
+  // Subject progress
+  renderSubjectProgress();
+
+  // Quick edit
+  renderQuickEditPanel();
+
+  // Day grid
+  renderDayGrid();
+}
+
+function renderSubjectProgress() {
+  const row = document.getElementById('subj-progress-row');
+  row.innerHTML = '';
+  state.subjects.forEach((subj, si) => {
+    const subjSessions = Object.values(state.sessions).filter(Boolean).flat()
+      .filter(s => s.subject === subj);
+    const total = subjSessions.length;
+    const done = subjSessions.filter(s => s.done).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    row.innerHTML += `
+      <div class="subj-prog-item">
+        <div class="subj-prog-name">${subj}</div>
+        <div class="subj-prog-bar-wrap"><div class="subj-prog-fill" style="width:${pct}%"></div></div>
+        <div class="subj-prog-pct">${pct}%</div>
+      </div>`;
+  });
+}
+
+function renderQuickEditPanel() {
+  document.getElementById('qe-hours').value = state.hours;
+  const grid = document.getElementById('qe-subj-prios');
+  grid.innerHTML = '';
+  state.subjects.forEach((subj, i) => {
+    const prio = state.subjData[i]?.prio || 'medium';
+    grid.innerHTML += `
+      <div class="subj-prio-chip">
+        <span>${subj}</span>
+        <select onchange="state.subjData[${i}].prio=this.value" style="background:transparent;border:none;color:var(--muted);font-family:'Space Grotesk',sans-serif;font-size:11px;outline:none;cursor:pointer">
+          <option value="low"${prio==='low'?' selected':''}>Low</option>
+          <option value="medium"${prio==='medium'?' selected':''}>Medium</option>
+          <option value="high"${prio==='high'?' selected':''}>High</option>
+        </select>
+      </div>`;
+  });
+}
+
+function toggleQuickEdit() {
+  document.getElementById('quick-edit-panel').classList.toggle('open');
+}
+
+function applyQuickEdit() {
+  state.hours = parseInt(document.getElementById('qe-hours').value) || 3;
+
+  // Freeze everything up to and including today before rebuilding —
+  // otherwise changing hours/priority would retroactively rewrite
+  // days you've already studied and ticked off
+  const todayIdx = getTodayDayIdx();
+  const freezeUpTo = todayIdx >= 0 ? todayIdx : -1;
+  const frozenDays = {};
+  for (let d = 0; d <= freezeUpTo; d++) frozenDays[d] = state.sessions[`day-${d}`];
+
+  buildSchedule();
+
+  for (let d = 0; d <= freezeUpTo; d++) state.sessions[`day-${d}`] = frozenDays[d];
+
+  renderSchedulePage();
+  document.getElementById('quick-edit-panel').classList.remove('open');
+  showToast('Plan updated — past days kept as-is ✓');
+}
+
+function renderDayGrid() {
+  const grid = document.getElementById('day-grid');
+  // Preserve open state
+  const openDays = new Set();
+  grid.querySelectorAll('.day-card.open').forEach(c => {
+    openDays.add(parseInt(c.dataset.dayidx));
+  });
+
+  grid.innerHTML = '';
+  const ws = state.currentWeek * 7;
+  const we = Math.min(ws + 7, state.duration);
+
+  // Real today index
+  const todayDayIdx = getTodayDayIdx();
+
+  for (let d = ws; d < we; d++) {
+    const dayName = getDayName(d);
+    const sessions = state.sessions[`day-${d}`];
+    const isRest = sessions === null;
+    const isToday = d === todayDayIdx;
+
+    const card = document.createElement('div');
+    card.dataset.dayidx = d;
+    card.className = 'day-card' + (isToday ? ' today' : '') + (isRest ? ' rest-day' : '');
+    if (openDays.has(d) && !isRest) card.classList.add('open');
+
+    let statusLabel, statusClass;
+    let totalMins = 0, doneMins = 0, pct = 0;
+
+    if (!isRest) {
+      totalMins = sessions.reduce((a, s) => a + s.duration, 0);
+      doneMins = sessions.filter(s => s.done).reduce((a, s) => a + s.duration, 0);
+      pct = totalMins > 0 ? Math.round((doneMins / totalMins) * 100) : 0;
+      if (isToday) { statusLabel = 'TODAY'; statusClass = 'today-badge'; }
+      else if (pct === 100) { statusLabel = 'DONE'; statusClass = 'completed'; }
+      else { statusLabel = 'UPCOMING'; statusClass = 'active'; }
+    } else {
+      statusLabel = 'REST'; statusClass = 'rest';
+    }
+
+    const dayHoursLabel = !isRest ? (totalMins / 60).toFixed(1).replace(/\.0$/, '') + 'h' : '';
+
+    // Subject preview for collapsed view
+    const subjectPreview = !isRest
+      ? [...new Set(sessions.map(s => s.subject))].slice(0, 3).join(' · ')
+      : '';
+
+    const hasSyllabusDone = !isRest && sessions.some(s => s.syllabusComplete);
+
+    card.innerHTML = `
+      <div class="day-header" onclick="toggleDayCard(this)">
+        <div class="day-info">
+          <div class="day-name">${dayName}</div>
+          <div class="day-date">Day ${d + 1}</div>
+          ${subjectPreview ? `<div class="day-subjects-preview">${subjectPreview}</div>` : ''}
+        </div>
+        <div class="day-right">
+          ${!isRest ? `<span class="day-hours">${dayHoursLabel}</span>` : ''}
+          <span class="day-status ${statusClass}">${statusLabel}</span>
+          ${!isRest ? '<span class="chevron">▶</span>' : ''}
+        </div>
+      </div>
+      ${!isRest ? `
+      <div class="day-body">
+        ${hasSyllabusDone ? `<div class="syllabus-done-banner">✓ Syllabus complete — revision mode active for these subjects</div>` : ''}
+        <div class="session-list">
+          ${sessions.map((s, si) => `
+            <div class="session-item${s.done ? ' completed' : ''}" id="sess-${d}-${si}">
+              <div class="session-time">${s.duration}min</div>
+              <div class="session-main">
+                <div class="session-subject">${s.subject}</div>
+                <div class="session-topic">${s.topic}</div>
+                <div class="session-desc">${s.desc}</div>
+                <div class="session-tags">
+                  <span class="tag ${s.type}">${s.type}</span>
+                  ${s.done ? '<span class="tag complete">done</span>' : ''}
+                </div>
+              </div>
+              <button class="session-check${s.done ? ' checked' : ''}" onclick="toggleSession(${d},${si})">
+                ${s.done ? '✓' : ''}
+              </button>
+            </div>`).join('')}
+        </div>
+        <div class="energy-row">
+          <span class="energy-label">Day rating:</span>
+          <div class="energy-btns">
+            ${['😴','😐','🙂','😊','🔥'].map((e, ei) => `
+              <button class="energy-btn${(state.energyRatings[d]===ei+1)?' selected':''}"
+                onclick="setEnergy(${d},${ei+1})">${e}</button>`).join('')}
+          </div>
+        </div>
+        <div class="day-progress" style="margin-top:14px">
+          <div class="day-progress-label">
+            <span>Progress</span>
+            <span id="pbar-lbl-${d}">${pct}%</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%" id="pbar-${d}"></div></div>
+        </div>
+      </div>` : ''}`;
+    grid.appendChild(card);
+  }
+}
+
+// ─── TODAY INDEX ─────────────────────────────────────────────
+function getTodayDayIdx() {
+  if (!state.planStartDate) return -1;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const diff = Math.round((now - state.planStartDate) / 86400000);
+  return (diff >= 0 && diff < state.duration) ? diff : -1;
+}
+
+// ─── DAY CARD TOGGLE ─────────────────────────────────────────
+function toggleDayCard(header) {
+  header.parentElement.classList.toggle('open');
+}
+
+// ─── SESSION TICK ──────────────────────────────────────────
+// Past/today's UI updates locally (keeps open cards open, per fix #2).
+// Marking done also advances that subject's topic pointer so future
+// days reshuffle instead of redundantly re-showing a finished topic.
+function toggleSession(dayIdx, sessIdx) {
+  const s = state.sessions[`day-${dayIdx}`][sessIdx];
+  s.done = !s.done;
+
+  // Local DOM update for this session
+  const el = document.getElementById(`sess-${dayIdx}-${sessIdx}`);
+  if (!el) return;
+  el.classList.toggle('completed', s.done);
+  const btn = el.querySelector('.session-check');
+  btn.classList.toggle('checked', s.done);
+  btn.textContent = s.done ? '✓' : '';
+  const tags = el.querySelector('.session-tags');
+  const doneTag = tags.querySelector('.tag.complete');
+  if (s.done && !doneTag) tags.innerHTML += '<span class="tag complete">done</span>';
+  if (!s.done && doneTag) doneTag.remove();
+
+  // Progress bar for this day
+  const sessions = state.sessions[`day-${dayIdx}`];
+  const total = sessions.reduce((a, s) => a + s.duration, 0);
+  const done = sessions.filter(s => s.done).reduce((a, s) => a + s.duration, 0);
+  const pct = Math.round((done / total) * 100);
+  const pbar = document.getElementById(`pbar-${dayIdx}`);
+  const lbl = document.getElementById(`pbar-lbl-${dayIdx}`);
+  if (pbar) pbar.style.width = pct + '%';
+  if (lbl) lbl.textContent = pct + '%';
+
+  const dayCard = el.closest('.day-card');
+  const badge = dayCard?.querySelector('.day-status');
+  if (badge) {
+    const isToday = dayCard.classList.contains('today');
+    if (pct === 100) { badge.className = 'day-status completed'; badge.textContent = 'DONE'; }
+    else if (isToday) { badge.className = 'day-status today-badge'; badge.textContent = 'TODAY'; }
+    else { badge.className = 'day-status active'; badge.textContent = 'UPCOMING'; }
+  }
+
+  updateStreak();
+
+  // Real reshuffle: if this was a "new" or "practice" session (not
+  // revision/mock), mark that subject's topic consumed for good and
+  // rebuild every day strictly after this one. Days up to and including
+  // today are never touched, so nothing already looked at changes.
+  const todayIdx = getTodayDayIdx();
+  const shouldReshuffle = s.done && (s.type === 'new' || s.type === 'practice') && dayIdx >= todayIdx;
+  if (shouldReshuffle) {
+    advanceTopicAndReshuffle(s.subject, dayIdx);
+  } else {
+    updateStatsOnly();
+  }
+}
+
+// Permanently consumes one topic slot for a subject (so it won't be
+// rescheduled later) then rebuilds all days after `fromDay`, leaving
+// everything up to and including `fromDay` exactly as it is.
+function advanceTopicAndReshuffle(subjectName, fromDay) {
+  if (!state.subjects.includes(subjectName)) { updateStatsOnly(); return; }
+
+  if (!state.completedTopicCounts) state.completedTopicCounts = {};
+  state.completedTopicCounts[subjectName] = (state.completedTopicCounts[subjectName] || 0) + 1;
+
+  // Snapshot days up to and including fromDay
+  const frozenDays = {};
+  for (let d = 0; d <= fromDay; d++) frozenDays[d] = state.sessions[`day-${d}`];
+
+  buildSchedule(); // rebuild everything fresh, honoring completedTopicCounts
+
+  // Restore the untouched past/today exactly as the user last saw it
+  for (let d = 0; d <= fromDay; d++) state.sessions[`day-${d}`] = frozenDays[d];
+
+  renderDayGrid();   // re-render grid only; renderDayGrid preserves open cards
+  updateStatsOnly();
+  showToast(`✓ ${subjectName} topic ahead of schedule — future days adjusted`);
+}
+
+function updateStatsOnly() {
+  const allSessions = Object.values(state.sessions).filter(Boolean).flat();
+  const doneSessions = allSessions.filter(s => s.done).length;
+  const totalSessions = allSessions.length;
+  const completion = totalSessions ? Math.round((doneSessions / totalSessions) * 100) : 0;
+  const studyDays = Object.values(state.sessions).filter(s => s !== null).length;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-val">${state.streak}</div><div class="stat-lbl">Day streak 🔥</div></div>
+    <div class="stat-card"><div class="stat-val">${studyDays}</div><div class="stat-lbl">Study days</div></div>
+    <div class="stat-card"><div class="stat-val">${totalSessions}</div><div class="stat-lbl">Total sessions</div></div>
+    <div class="stat-card"><div class="stat-val">${doneSessions}</div><div class="stat-lbl">Done</div></div>
+    <div class="stat-card"><div class="stat-val">${completion}%</div><div class="stat-lbl">Complete</div></div>`;
+
+  renderSubjectProgress();
+}
+
+// ─── ENERGY RATING ───────────────────────────────────────────
+function setEnergy(dayIdx, rating) {
+  state.energyRatings[dayIdx] = rating;
+  const card = document.querySelector(`.day-card[data-dayidx="${dayIdx}"]`);
+  if (!card) return;
+  card.querySelectorAll('.energy-btn').forEach((btn, i) => {
+    btn.classList.toggle('selected', i + 1 === rating);
+  });
+}
+
+// ─── STREAK ──────────────────────────────────────────────────
+function updateStreak() {
+  const today = new Date().toDateString();
+  if (state.lastStudied === today) { updateStreakDisplay(); return; }
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (state.lastStudied === yesterday) state.streak++;
+  else state.streak = 1;
+  state.lastStudied = today;
+  localStorage.setItem('grind_streak', state.streak);
+  localStorage.setItem('grind_last', today);
+  updateStreakDisplay();
+  if (state.streak > 1) showToast(`🔥 ${state.streak}-day streak!`);
+}
+
+// ─── WEEK NAV ────────────────────────────────────────────────
+function changeWeek(dir) {
+  const maxWeek = Math.ceil(state.duration / 7) - 1;
+  state.currentWeek = Math.max(0, Math.min(maxWeek, state.currentWeek + dir));
+  renderSchedulePage();
+}
+
+// ─── INIT PAGE HOOKS (inline, no forward-ref issues) ─────────
+// Override goTo to attach per-page inits
+const originalGoTo = goTo;
+window.goTo = function(pageId) {
+  // Call the real navigation
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  window.scrollTo(0, 0);
+  updateQuotes();
+  updateSubtitles();
+  for (let i = 1; i <= TOTAL_STEPS; i++) buildStepDots(i);
+  updateStreakDisplay();
+
+  // Per-page inits
+  if (pageId === 'page-q7') initRestDayGrid();
+  if (pageId === 'page-q8') initStyleGrid();
+  if (pageId === 'page-q9') initDistractGrid();
+};
+
+// ─── BOOT ────────────────────────────────────────────────────
+updateStreakDisplay();
+// Seed one empty subject input
+addSubjectInput();
+</script>
+</body>
+</html>
